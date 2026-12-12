@@ -16,7 +16,8 @@ scale an example is made for (SCALE_KEY), and closes itself. The columns, for ea
   sort     sorting with the default rules works
   fixed    after that sort the check reports neither the rule, a guarantee nor NF900, and no
            reroute leads nowhere
-  logic    the logic fingerprint is the same before and after the sort
+  logic    the logic fingerprint is the same before and after the sort (NF050: but for which
+           sockets are hidden)
   again    a second sort changes nothing
   extra    a test of one example (EXTRA), e.g. NF003-rows: no wire steps by less than RR_CLEAR
 
@@ -227,6 +228,8 @@ def run_one(path, ed, prepare=None):
     if prepare:
         prepare(nt)
     dead = dead_ends(nt)
+    # NF050 hides sockets on purpose: its logic is compared without which sockets are hidden
+    fingerprint = (lambda t: check.shown(check.fingerprint(t))) if code == "NF050" else check.fingerprint
     # the NF003 examples show segments a pixel or two off: they are checked without a straight tolerance
     straight = 0.0 if code == "NF003" else rules.STRAIGHT_PX
     cfg = rules.Config(rules.DEFAULT | ({code} & rules.OPT_IN), straight=straight)  # an opt-in rule: on
@@ -244,7 +247,7 @@ def run_one(path, ed, prepare=None):
     # the example's rule on its own (a guarantee: no style rule at all), then every style rule off
     own = rules.Config(guarantees | ({code} if code in rules.STYLE else set()), straight=straight)
     one = sorted_copy(path, ed, own, prepare)
-    d = check.diff(check.fingerprint(nt), check.fingerprint(one))
+    d = check.diff(fingerprint(nt), fingerprint(one))
     left = codes(api.check_tree(one, "relayout", ed, own, formatted=False))
     bad = sorted(left & ({code} | guarantees))
     loose = dead_ends(one) - dead
@@ -269,14 +272,14 @@ def run_one(path, ed, prepare=None):
     else:
         out["off"] = (None, "guarantee")
     bpy.data.node_groups.remove(one)
-    fp = check.fingerprint(nt)
+    fp = fingerprint(nt)
     try:
         st = api.format_tree(nt, "relayout", ed, cfg=cfg)
         out["sort"] = (True, f"{st['seconds']} s")
     except api.LogicChanged as e:
         out["sort"] = (False, str(e))
         return out
-    d = check.diff(fp, check.fingerprint(nt))
+    d = check.diff(fp, fingerprint(nt))
     out["logic"] = (not d, "same" if not d else "; ".join(d[:2]))
     vs = api.check_tree(nt, "relayout", ed, cfg)
     left = codes(vs)

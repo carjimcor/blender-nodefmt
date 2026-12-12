@@ -9,12 +9,13 @@ select = ["ALL"]        # codes, prefixes ("NF03") or names
 ignore = ["NF011"]      # rules switched off
 ui-scale = 1.4          # the Resolution Scale to sort for (default: Blender's)
 straight-tolerance = 2  # pixels a wire may be off straight without a bend (default: 2)
+collapse-keep = ["Selection", "Transform Geometry.Translation"]  # sockets never hidden (NF050)
 ```
 
 - `select`: the style rules to apply and check: `"ALL"`, codes (`"NF031"`), prefixes (`"NF03"`
   selects NF030-NF039) or names (`"no-u-jogs"`). Default: all but NF022 converging-shape,
-  NF023 stacked-fields and NF035 fanned-multi-inputs, which are off unless selected (by code,
-  prefix, name or `"ALL"`).
+  NF023 stacked-fields, NF035 fanned-multi-inputs and NF050 collapsed-sockets, which are off
+  unless selected (by code, prefix, name or `"ALL"`).
 - `ignore`: rules to switch off, in the same forms. Guarantees (NF001-NF005) cannot be switched
   off.
 - `ui-scale`: the Resolution Scale the wires are made exact for. By default, the scale Blender
@@ -24,6 +25,12 @@ straight-tolerance = 2  # pixels a wire may be off straight without a bend (defa
   tolerance each of those wires gets a bend of two reroutes, a tiny step that looks worse than a
   wire a pixel off. Default 2; 0 gives every step its bend. The check (NF003) uses the same value.
   In the add-on it is "Straight tolerance" in the preferences.
+- `collapse-keep`: sockets that NF050 collapsed-sockets and the Collapse button never hide. An
+  entry is a socket (`"Selection"`: on every node) or `"Node.Socket"`
+  (`"Transform Geometry.Translation"`). The node is its name in the Add menu or its type
+  (`GeometryNodeTransform`), the socket its name or identifier; `*` stands for any
+  (`"Raycast.*"` keeps every socket of a Raycast). Upper and lower case are the same. In the
+  add-on it is "Keep sockets" (Rules section and preferences), separated by commas.
 
 A rule that is off is neither applied when sorting nor reported by a check.
 

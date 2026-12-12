@@ -21,6 +21,8 @@ In a node editor, open the sidebar (N) and the nodefmt tab.
   changing its logic is left as it was and reported.
 - **Check Current Tree**: lists the rules the tree breaks, without changing it (see
   [Check](#check)).
+- **Collapse** and **Expand**: hide the sockets the nodes do not use, or show every socket again
+  (see [Collapse and Expand](#collapse-and-expand)).
 - **Mode**: *Relayout* (default) builds a new layout: columns, order and wires. *Keep layout
   (experimental)* keeps your columns and order and only straightens wires and fixes reroutes.
 - **Wires exact at UI scale**: the Resolution Scale the wires are made exact for (see
@@ -44,8 +46,8 @@ default rules it also:
 - keeps labelled reroutes on their wires, one label at the start of each wire, clear of other
   labels, nodes and wires (NF040, NF041).
 
-NF022 converging-shape, NF023 stacked-fields and NF035 fanned-multi-inputs are off by default; see
-[Rules](RULES.md) for what they do.
+NF022 converging-shape, NF023 stacked-fields, NF035 fanned-multi-inputs and NF050
+collapsed-sockets are off by default; see [Rules](RULES.md) for what they do.
 
 - **Undo**: each sort is one undo step; Ctrl+Z puts the tree back.
 - **Logic check**: every sort compares a logic fingerprint of the tree before and after (nodes,
@@ -54,6 +56,23 @@ NF022 converging-shape, NF023 stacked-fields and NF035 fanned-multi-inputs are o
 - **Fractional UI scale** (1.25, 1.4, ...): the first sort may move a tree down so that it lies
   wholly below y = 0, where the node sizes nodefmt measures hold (see
   [How it works](ALGORITHM.md#orthogonal-wires)). After that it stays put.
+
+### Collapse and Expand
+
+**Collapse** hides the sockets the nodes of the tree do not use, as Ctrl+H does on one node, and
+**Expand** shows every socket again. Collapse keeps the linked sockets, the inputs with a value
+(a number that is not zero, but for a Scale left at 1; a text that is not empty; a menu or colour
+that was changed) and the
+sockets of the keep list
+("Keep sockets" in the Rules section, or `collapse-keep` in
+[nodefmt.toml](CONFIGURATION.md)). Collapse also hides the options of the group
+nodes (the row with the group's name), and Expand shows them again. Each is one undo step. Neither moves a node: sort the tree
+afterwards, since the nodes change size.
+
+With rule [NF050](RULES.md#nf050-collapsed-sockets) on, every sort collapses the tree first.
+
+From a script, `bpy.ops.node.nodefmt_collapse_sockets(selected_only=True)` and
+`nodefmt_expand_sockets(selected_only=True)` change only the selected nodes.
 
 ### Progress
 

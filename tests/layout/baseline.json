@@ -219,6 +219,14 @@
    "fp": "03f13f28d47c"
   },
   {
+   "tree": "NF050",
+   "nodes": 17,
+   "seconds": 0.103,
+   "plan": 0.048,
+   "runs": 1,
+   "fp": "0a3990e9aa2b"
+  },
+  {
    "tree": "selection",
    "nodes": 9,
    "seconds": 0.031,

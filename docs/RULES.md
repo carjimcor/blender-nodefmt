@@ -4,7 +4,7 @@ Every behaviour of nodefmt is a rule with a code, as in ruff. Guarantees (NF001-
 hold. Style rules can be switched off: with their checkbox in the panel (or in Preferences >
 Add-ons > nodefmt), with `ignore = ["NF031"]` in [nodefmt.toml](CONFIGURATION.md), or with
 `--ignore NF031` on the [command line](CLI.md). A rule that is off is neither applied when
-sorting nor reported by a check. NF022, NF023 and NF035 are off by default: select them by code,
+sorting nor reported by a check. NF022, NF023, NF035 and NF050 are off by default: select them by code,
 by name or with `"ALL"`.
 
 | Code | Name | Kind | What it does |
@@ -29,6 +29,7 @@ by name or with `"ALL"`.
 | [NF036](#nf036-shared-tracks) | shared-tracks | style | Vertical runs one above the other in a gap share one x. |
 | [NF040](#nf040-label-first-reroute) | label-first-reroute | style | A reroute label goes on the first reroute of its wire. |
 | [NF041](#nf041-label-clearance) | label-clearance | style | Reroute labels, and the greyed copies Blender shows, overlap no label, node or wire. |
+| [NF050](#nf050-collapsed-sockets) | collapsed-sockets | style, off by default | A node shows only the sockets it uses: linked, with a value that is not zero or empty, or in the keep list. |
 
 Check also reports **NF900 not-formatted** when a sort would move anything. NF020, NF022, NF023
 and NF036 have no geometric check of their own: a tree that does not follow them is reported as
@@ -497,3 +498,60 @@ first reroute whose text overlaps no other label.
 | Before | After |
 |---|---|
 | ![NF041 before: a label over the nodes beside it](rules/NF041-before.png) | ![NF041 after: the label clear of nodes and wires](rules/NF041-after.png) |
+
+### NF050 collapsed-sockets
+
+Off by default. A node shows only the sockets it uses; the others are hidden, as Ctrl+H does on a
+node. The sort hides them first and then lays out the smaller nodes.
+
+**Why:** nodes such as Raycast, Transform Geometry, Group Input and Group Output come with many
+sockets a tree does not use. Hidden, the nodes are shorter and only what matters is on screen.
+
+A socket stays when:
+
+- it is linked;
+- it is an input with a value: a number or a vector that is not zero, or a text that is not
+  empty. It does not matter whether that is the value a new node has: the Ray Direction 0, 0, -1
+  and the Ray Length 100 of a Raycast stay, a Translation of 0, 0, 0 and an empty Format of a
+  Format String go. One exception: a factor of 1 that a new node also has is hidden, since it
+  changes nothing: the Scale 1, 1, 1 of a Transform Geometry, the Scale 1 of a Curve to Mesh, a
+  checkbox that starts ticked. A Scale of 2, 2, 2 stays, and so does a count or a size of 1
+  (Side Segments 1, Radius 1 m), which is not a factor. A hidden input still feeds its value to
+  the node;
+- it is an input of another type (a menu, a colour, an object) that was changed: it differs from
+  the value a new node of that type has (for a group node and the Group Output, from the default
+  in the group's interface);
+- it is in the keep list: `collapse-keep` in [nodefmt.toml](CONFIGURATION.md), or "Keep sockets"
+  in the add-on.
+
+Every other input is hidden and, on a node with a linked output, every unlinked output. The
+outputs of a node with nothing linked out are left as they are, and so are the sockets that are
+not available for a node's mode. The inputs of a panel that its checkbox switches off (the Miter
+Scale Limit of a Curve to Mesh with Miter Scale off, or a panel with a toggle of a node group) are
+hidden whatever their value, since the node does not use them. A socket hidden by hand that is linked or has a value is shown again.
+
+The Group Input and the Group Output always show only what is used. A Group Input hides every
+output that is not linked, also when none is. A Group Output keeps an input that is not linked
+only if its value was set by hand: it is not the default the group's interface gives it.
+
+A group node also hides its options, as Show/Hide Node Options does in Blender: the row with the
+group's name, its number of users, the fake user and the asset mark. That leaves the title and
+the sockets.
+
+Which sockets are hidden is not part of what a tree computes, so the logic check (NF005) allows
+this one change and nothing else. **Collapse** and **Expand** in the panel do the same without a
+sort (see [Usage](USAGE.md#collapse-and-expand)).
+
+**Example:** a grid of nodes that come with many sockets and use few: Transform Geometry,
+Distribute Points on Faces, Instance on Points, Mesh Cone, Extrude Mesh, Raycast, Group Input and
+Output and others, in four short rows. With the rule, Transform Geometry keeps Geometry and its
+Scale of 2, 2, 2, Instance on Points loses its Scale of 1, 1, 1, Raycast keeps Target Geometry,
+Ray Direction, Ray Length and Hit Distance, and Group Input and Output keep only Geometry. The
+example is saved as built and its images are made without a sort, so the nodes stay where they
+are and only the sockets differ.
+
+**Off:** a sort does not hide or show any socket (but those of the Group Input copies of NF010).
+
+| Before | After |
+|---|---|
+| ![NF050 before: a grid of nodes showing all their sockets](rules/NF050-before.png) | ![NF050 after: the same grid with only the linked sockets and those with a value](rules/NF050-after.png) |

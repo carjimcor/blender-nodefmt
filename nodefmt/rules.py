@@ -12,6 +12,7 @@ repository root; the first one found wins; [tool.nodefmt] in a pyproject.toml wo
     ignore = ["NF011"]        # codes or prefixes to switch off
     ui-scale = 1.4            # optional: the Resolution Scale to format for (default: Blender's)
     straight-tolerance = 2    # optional: pixels a wire may be off straight without a bend (0: none)
+    collapse-keep = ["Selection", "Transform Geometry.Translation"]  # optional: sockets NF050 never hides
 """
 
 import os
@@ -177,6 +178,16 @@ RULES = [
             "wire, overlaps no other label, no node and no wire."
         ),
     ),
+    (
+        "NF050",
+        "collapsed-sockets",
+        "style",
+        (
+            "A node shows only the sockets it uses: the linked ones, the inputs with a value (a number "
+            "that is not zero, a text that is not empty, a menu or colour that was changed) and those "
+            "of the keep list (collapse-keep). The rest are hidden, as Ctrl+H does. Off by default."
+        ),
+    ),
 ]
 # one-line tooltips for the add-on (the summaries above are the full text)
 SHORT = {
@@ -195,6 +206,7 @@ SHORT = {
     "NF036": "Vertical runs one above the other in a gap share one x",
     "NF040": "Put a reroute label on the first reroute of its wire",
     "NF041": "Keep reroute labels, and their greyed copies, clear of other labels, nodes and wires",
+    "NF050": "Hide the sockets a node does not use: not linked and zero, empty or unchanged (off by default)",
 }
 CODES = [r[0] for r in RULES]
 NAMES = {r[0]: r[1] for r in RULES}
@@ -202,7 +214,7 @@ KIND = {r[0]: r[2] for r in RULES}
 SUMMARY = {r[0]: r[3] for r in RULES}
 GUARANTEES = [c for c in CODES if KIND[c] == "guarantee"]
 STYLE = [c for c in CODES if KIND[c] == "style"]
-OPT_IN = {"NF022", "NF023", "NF035"}  # style rules that are off unless selected (by code, prefix, name or ALL)
+OPT_IN = {"NF022", "NF023", "NF035", "NF050"}  # style rules that are off unless selected (by code, prefix, name or ALL)
 CONFIG_NAMES = ("nodefmt.toml", "pyproject.toml")
 STRAIGHT_PX = 2.0  # default straight tolerance (screen pixels)
 
@@ -234,15 +246,18 @@ DEFAULT = resolve()
 
 
 class Config:
-    """Settings of one run: enabled rules, UI scale (None: Blender's) and straight tolerance (screen
-    pixels a wire may be off the horizontal or vertical without a bend)."""
+    """Settings of one run: enabled rules, UI scale (None: Blender's), straight tolerance (screen
+    pixels a wire may be off the horizontal or vertical without a bend) and the sockets a collapse
+    never hides (collapse.patterns)."""
 
-    def __init__(self, rules=DEFAULT, ui_scale=None, source=None, straight=STRAIGHT_PX):
-        """Enabled rule codes, UI scale, the file the settings came from and straight tolerance."""
+    def __init__(self, rules=DEFAULT, ui_scale=None, source=None, straight=STRAIGHT_PX, keep=()):
+        """Enabled rule codes, UI scale, the file the settings came from, straight tolerance and
+        keep list."""
         self.rules = frozenset(rules)
         self.ui_scale = ui_scale
         self.source = source
         self.straight = straight
+        self.keep = tuple(keep)
 
     def on(self, code):
         """True if rule `code` is enabled."""
@@ -251,7 +266,10 @@ class Config:
     def __repr__(self):
         """Short text: the rules that are off, and the options."""
         off = [c for c in STYLE if c not in self.rules]
-        return f"Config(off={off}, ui_scale={self.ui_scale}, straight={self.straight}, source={self.source})"
+        return (
+            f"Config(off={off}, ui_scale={self.ui_scale}, straight={self.straight}, keep={list(self.keep)}, "
+            f"source={self.source})"
+        )
 
 
 def _parse_toml(text):
@@ -309,16 +327,23 @@ def find_config(start):
         d = up
 
 
-def load(start=None, select=None, ignore=None, extend_ignore=None, ui_scale=None, straight=None):
+def keep_list(text):
+    """The keep list written as one line of text: entries separated by commas."""
+    return [p.strip() for p in (text or "").split(",") if p.strip()]
+
+
+def load(start=None, select=None, ignore=None, extend_ignore=None, ui_scale=None, straight=None, keep=None):
     """A Config from the first config file found from folder `start` upwards, with command line
-    values on top (select replaces the file's select; ignore adds to the file's ignore)."""
+    values on top (select replaces the file's select; ignore and keep add to the file's)."""
     path, data = find_config(start)
     sel = select if select else data.get("select")
     ign = list(data.get("ignore", [])) + list(ignore or []) + list(extend_ignore or [])
     sc = ui_scale if ui_scale is not None else data.get("ui-scale", data.get("ui_scale"))
     st = straight if straight is not None else data.get("straight-tolerance", data.get("straight_tolerance"))
     st = STRAIGHT_PX if st is None else st
-    return Config(resolve(sel, ign), float(sc) if sc else None, path, float(st))
+    kp = data.get("collapse-keep", data.get("collapse_keep", []))
+    kp = (keep_list(kp) if isinstance(kp, str) else list(kp)) + list(keep or [])
+    return Config(resolve(sel, ign), float(sc) if sc else None, path, float(st), kp)
 
 
 def _scale(cfg):

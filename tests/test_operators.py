@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Tests of the add-on operators: sorting with progress, Esc, undo, Sort Selection, Check,
-Capture Tree.
+Collapse Sockets, Expand Sockets, Capture Tree.
 
     blender --factory-startup --enable-event-simulate --python tests/test_operators.py
 
@@ -185,6 +185,7 @@ def run():
     yield from pinned_path_tests(ui, names[1])
     show(names[1])
     yield 0.3
+    yield from collapse_tests()
 
     # Capture Tree: at two UI scales, the selection, no undo step, Esc
     yield from capture_tests(ui)
@@ -223,6 +224,176 @@ def pinned_path_tests(ui, child):
     sp.pin = False
     bpy.data.objects.remove(host)
     bpy.data.node_groups.remove(parent)
+
+
+def hidden(nt):
+    """{node name: (names of its hidden inputs, names of its hidden outputs)} of the nodes with
+    a hidden socket that is available."""
+    out = {}
+    for n in nt.nodes:
+        ins = sorted(s.name for s in n.inputs if s.hide and s.enabled)
+        outs = sorted(s.name for s in n.outputs if s.hide and s.enabled)
+        if ins or outs:
+            out[n.name] = (ins, outs)
+    return out
+
+
+def collapse_tests():
+    """Collapse Sockets and Expand Sockets: what stays, the keep list, the selection, undo; a
+    sort with NF050, and a snapshot that puts the sockets back."""
+    from nodefmt import api, check, collapse, rules
+    from nodefmt.draw import Editor
+
+    nt = bpy.data.node_groups.new("collapse", "GeometryNodeTree")
+    nt.use_fake_user = True
+    nt.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+    nt.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+    nt.interface.new_socket("Level", in_out="OUTPUT", socket_type="NodeSocketFloat")
+    nt.interface.new_socket("Other", in_out="OUTPUT", socket_type="NodeSocketFloat")
+    gi = nt.nodes.new("NodeGroupInput")
+    tr = nt.nodes.new("GeometryNodeTransform")
+    ray = nt.nodes.new("GeometryNodeRaycast")
+    loose = nt.nodes.new("GeometryNodeMeshToPoints")  # nothing linked out: its outputs are left
+    go = nt.nodes.new("NodeGroupOutput")
+    inner = bpy.data.node_groups.new("collapse inner", "GeometryNodeTree")
+    inner.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+    group = nt.nodes.new("GeometryNodeGroup")
+    group.node_tree = inner
+    group.location = (300, -400)
+    big = nt.nodes.new("GeometryNodeTransform")
+    big.location = (600, -400)
+    big.inputs["Scale"].default_value = (2.0, 2.0, 2.0)
+    one = nt.nodes.new("ShaderNodeMath")  # 1 where a new node has 0.5: stays
+    one.location = (900, -400)
+    one.inputs[0].default_value = 1.0
+    tube = nt.nodes.new("GeometryNodeCurveToMesh")  # Miter Scale off: its limit is not used
+    tube.location = (0, -400)
+    text = nt.nodes.new("FunctionNodeFormatString")
+    empty = nt.nodes.new("FunctionNodeFormatString")
+    for k, n in enumerate((gi, tr, ray, go, loose, text, empty)):
+        n.location = (k * 240, 0)
+    text.inputs["Format"].default_value = "{} m"
+    empty.inputs["Format"].default_value = ""
+    go.inputs["Other"].default_value = 5.0  # set by hand: stays
+    nt.interface.new_socket("Seven", in_out="OUTPUT", socket_type="NodeSocketFloat").default_value = 7.0
+    go.inputs["Seven"].default_value = 7.0  # the interface's default: goes
+    idle = nt.nodes.new("NodeGroupInput")  # nothing linked: every output goes all the same
+    idle.location = (1200, -400)
+    nt.links.new(gi.outputs[0], tr.inputs[0])
+    nt.links.new(tr.outputs[0], ray.inputs["Target Geometry"])
+    nt.links.new(tr.outputs[0], go.inputs[0])
+    nt.links.new(ray.outputs["Hit Distance"], loose.inputs["Radius"])
+    show(nt.name)
+    yield 0.3
+    fp = check.fingerprint(nt)
+    with override():
+        r = bpy.ops.node.nodefmt_collapse_sockets()
+    h = hidden(nt)
+    test(
+        "collapse hides the unused inputs",
+        r == {"FINISHED"} and {"Translation", "Rotation", "Mode"} <= set(h.get(tr.name, ([],))[0]),
+        str(h.get(tr.name)),
+    )
+    test(
+        "collapse keeps a value that is not zero",
+        not big.inputs["Scale"].hide  # 2, 2, 2
+        and not ray.inputs["Ray Direction"].hide  # 0, 0, -1: what a new node has, and still shown
+        and not ray.inputs["Ray Length"].hide
+        and not go.inputs["Other"].hide,
+        str(h),
+    )
+    test(
+        "collapse hides a factor of 1 a new node has",
+        tr.inputs["Scale"].hide and tube.inputs["Scale"].hide and not one.inputs["Value"].hide,
+        str((h.get(tr.name), h.get(tube.name), h.get(one.name))),
+    )
+    test(
+        "collapse on the Group Input and Output",
+        all(s.hide for s in idle.outputs) and go.inputs["Seven"].hide and not go.inputs["Other"].hide,
+        str((h.get(idle.name), h.get(go.name))),
+    )
+    test("collapse hides a zero", go.inputs["Level"].hide and ray.inputs["Attribute"].hide, str(h))
+    test("collapse hides a menu left as it was", ray.inputs["Interpolation"].hide, str(h.get(ray.name)))
+    test(
+        "collapse keeps a text, hides an empty one",
+        not text.inputs["Format"].hide and empty.inputs["Format"].hide,
+        str((h.get(text.name), h.get(empty.name))),
+    )
+    test(
+        "collapse hides the inputs of a panel switched off",
+        tube.inputs["Miter Scale Limit"].hide and tube.inputs["Miter Scale"].hide,
+        str(h.get(tube.name)),
+    )
+    test("collapse hides the options of a group node", not group.show_options and tr.show_options)
+    unused = sorted(s.name for s in ray.outputs if s.enabled and not s.is_linked)
+    test(
+        "collapse hides the unused outputs",
+        unused and h.get(ray.name, ([], []))[1] == unused and not any(s.hide for s in loose.outputs),
+        str(h.get(ray.name)),
+    )
+    test("collapse changes only what is hidden", not check.diff(check.shown(fp), check.shown(check.fingerprint(nt))))
+    test("collapse twice changes nothing", collapse.plan(nt) == [])
+    test("no scratch tree is left", collapse.SCRATCH not in bpy.data.node_groups)
+    with override():
+        r = bpy.ops.node.nodefmt_expand_sockets()
+    test("expand shows every socket", r == {"FINISHED"} and hidden(nt) == {}, str(hidden(nt)))
+    test("expand shows the options of a group node", group.show_options)
+    test("expand puts the logic back", not check.diff(fp, check.fingerprint(nt)))
+
+    # the keep list, and only the selected nodes
+    collapse.collapse(nt, ["Transform Geometry.Translation", "is hit"])
+    test(
+        "the keep list",
+        not tr.inputs["Translation"].hide and tr.inputs["Rotation"].hide and not ray.outputs["Is Hit"].hide,
+    )
+    collapse.expand(nt)
+    for n in nt.nodes:
+        n.select = n.name == ray.name
+    with override():
+        bpy.ops.node.nodefmt_collapse_sockets(selected_only=True)
+    test("collapse the selection only", set(hidden(nt)) == {ray.name}, str(sorted(hidden(nt))))
+    collapse.expand(nt)
+
+    # undo
+    with override():
+        bpy.ops.ed.undo_push(message="before collapse")
+    with override():
+        bpy.ops.node.nodefmt_collapse_sockets("EXEC_DEFAULT", True)
+    yield 0.3
+    done = bool(hidden(bpy.data.node_groups["collapse"]))
+    with override():
+        bpy.ops.ed.undo()
+    yield 0.3
+    nt = bpy.data.node_groups["collapse"]
+    test("one undo step shows the sockets again", done and hidden(nt) == {}, str(hidden(nt)))
+
+    # a sort with NF050 collapses first; a snapshot puts the sockets back
+    show(nt.name)
+    yield 0.3
+    ed = Editor(editor()[1])
+    try:
+        cfg = rules.Config(rules.DEFAULT | {"NF050"})
+        found = {v.code for v in api.check_tree(nt, "relayout", ed, cfg)}
+        test("check reports NF050", "NF050" in found, ", ".join(sorted(found)))
+        fp = check.fingerprint(nt)
+        snap = check.Snapshot(nt)
+        api.format_tree(nt, "relayout", ed, cfg=cfg)
+        ed.show(nt)
+        test("a sort with NF050 collapses", nt.nodes["Transform Geometry"].inputs["Translation"].hide)
+        found = {v.code for v in api.check_tree(nt, "relayout", ed, cfg)}
+        test("no problems after the sort", not found, ", ".join(sorted(found)))
+        snap.restore(nt, ed)
+        test(
+            "a snapshot puts the sockets and the options back",
+            not check.diff(fp, check.fingerprint(nt)) and nt.nodes["Group"].show_options,
+        )
+        api.format_tree(nt, "relayout", ed, cfg=rules.Config())
+        left = {k: v for k, v in hidden(nt).items() if nt.nodes[k].bl_idname != "NodeGroupInput"}  # NF010 hides those
+        test("a sort without NF050 hides nothing", left == {}, str(left))
+    finally:
+        ed.close()
+    bpy.data.node_groups.remove(nt)
+    bpy.data.node_groups.remove(bpy.data.node_groups["collapse inner"])
 
 
 def check_tests(ui):

@@ -149,6 +149,17 @@ def fingerprint(nt):
     }
 
 
+def shown(fp):
+    """A copy of a fingerprint without which sockets are hidden: equal for two trees that differ
+    only in that (a collapse of the unused sockets, collapse.py)."""
+    nodes = {}
+    for name, info in fp["nodes"].items():
+        nodes[name] = dict(info)
+        for side in ("inputs", "outputs"):
+            nodes[name][side] = [{k: v for k, v in s.items() if k != "hide"} for s in info[side]]
+    return dict(fp, nodes=nodes)
+
+
 def diff(a, b):
     """Human-readable list of logic differences between two fingerprints (empty if equal)."""
     out = []
@@ -170,8 +181,9 @@ def diff(a, b):
 
 
 class Snapshot:
-    """Everything a format can change: node locations and parents, reroutes, links, and copies
-    of input nodes (added or removed). Nodes are kept by name, never by Python reference."""
+    """Everything a format can change: node locations and parents, reroutes, links, copies of
+    input nodes (added or removed), which sockets are hidden and which nodes show their options.
+    Nodes are kept by name, never by Python reference."""
 
     def __init__(self, nt):
         """Record the layout state of tree `nt`."""
@@ -188,6 +200,8 @@ class Snapshot:
                 "size": (n.width, n.height) if n.bl_idname == "NodeFrame" else None,
                 "key": keys.get(n.name),
                 "hide": [o.hide for o in n.outputs],
+                "hide_in": [s.hide for s in n.inputs],
+                "options": n.show_options,
             }
         self.reroutes = [
             (n.name, n.label, n.parent.name if n.parent else None, tuple(n.location))
@@ -291,3 +305,12 @@ class Snapshot:
             )
             if key not in keep:
                 nt.links.remove(lk)
+        # last, with the links as they were: Blender does not hide a linked socket
+        for name, info in self.nodes.items():
+            n = nt.nodes[name]
+            if n.show_options != info["options"]:
+                n.show_options = info["options"]
+            for socks, hidden in ((n.inputs, info["hide_in"]), (n.outputs, info["hide"])):
+                for s, h in zip(socks, hidden):
+                    if s.hide != h:
+                        s.hide = h

@@ -64,7 +64,8 @@ collapsed-sockets are off by default; see [Rules](RULES.md) for what they do.
 (a number that is not zero, a text that is not empty, a menu or colour that was changed) and the
 sockets of the keep list
 ("Keep sockets" in the Rules section, or `collapse-keep` in
-[nodefmt.toml](CONFIGURATION.md)). Each is one undo step. Neither moves a node: sort the tree
+[nodefmt.toml](CONFIGURATION.md)). Collapse also hides the options of the group
+nodes (the row with the group's name), and Expand shows them again. Each is one undo step. Neither moves a node: sort the tree
 afterwards, since the nodes change size.
 
 With rule [NF050](RULES.md#nf050-collapsed-sockets) on, every sort collapses the tree first.

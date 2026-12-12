@@ -7,7 +7,7 @@
   number or vector that is not zero, a text that is not empty, a menu or colour that was
   changed), or when it is in
   the new keep list: `collapse-keep` in `nodefmt.toml`, "Keep sockets" in the add-on (example
-  `NF050`).
+  `NF050`). A group node also hides its options, the row with the group's name.
 - New buttons Collapse and Expand in the panel: hide the unused sockets of every node of the
   tree, or show every socket again, without sorting.
 - Esc during a sort, and a sort that is reverted, also put back which sockets were hidden.

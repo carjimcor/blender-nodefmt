@@ -15,6 +15,9 @@ What Ctrl+H does on a node, for a whole tree, but a socket that says something s
 
 Hidden: every other input and, on a node with a linked output, every unlinked output. The outputs
 of a node with no linked output are left as they are (hiding them all leaves nothing to link).
+A group node also hides its options (Blender's Show/Hide Node Options): the row with the group's
+name, its users, fake user and asset marks. Expand shows them again.
+
 Sockets that are not available for the node's mode are not touched. The inputs of a panel that is
 switched off by its checkbox (the Miter Scale Limit of a Curve to Mesh with Miter Scale off) are
 hidden whatever their value: the node does not use them.
@@ -60,8 +63,8 @@ TOGGLES = {"GeometryNodeCurveToMesh": {"Miter Scale": ("Miter Scale Limit",)}}
 def _toggles(n):
     """{checkbox identifier: identifiers of the other inputs of its panel} of node n: TOGGLES for
     a built-in node, the panels with a toggle of the group's interface for a group node."""
-    tree = getattr(n, "node_tree", None)
-    if tree is None or not n.bl_idname.endswith("NodeGroup"):
+    tree = n.node_tree if is_group(n) else None
+    if tree is None:
         return TOGGLES.get(n.bl_idname, {})
     socks = [i for i in tree.interface.items_tree if i.item_type == "SOCKET" and i.in_out == "INPUT"]
     out = {}
@@ -88,6 +91,11 @@ def switched_off(n):
         if t is not None and not t.is_linked and not getattr(t, "default_value", True):
             off.update(inside)
     return off
+
+
+def is_group(n):
+    """True for a group node (Geometry Nodes, shader or compositor)."""
+    return n.bl_idname.endswith("NodeGroup") and hasattr(n, "node_tree")
 
 
 def patterns(keep):
@@ -190,7 +198,7 @@ class Defaults:
         node that cannot be made in a scratch tree)."""
         if n.bl_idname == GROUP_OUTPUT:
             return self._interface(self.nt, "OUTPUT")
-        if hasattr(n, "node_tree") and n.bl_idname.endswith("NodeGroup"):
+        if is_group(n):
             return self._interface(n.node_tree, "INPUT") if n.node_tree else {}
         opts = _options(n)
         key = (n.bl_idname, repr(sorted(opts.items(), key=lambda kv: kv[0])))
@@ -246,14 +254,17 @@ def _changed(s, ref):
 
 
 def plan(nt, keep=(), names=None):
-    """What a collapse of tree nt would change: [(node name, 'inputs' | 'outputs', index, hide)].
-    keep: the keep list (see patterns); names: only these nodes (default: every node)."""
+    """What a collapse of tree nt would change: [(node name, 'inputs' | 'outputs', index, hide)],
+    and (node name, 'options', 0, hide) for the options of a group node. keep: the keep list (see
+    patterns); names: only these nodes (default: every node)."""
     pats = patterns(keep)
     out = []
     with Defaults(nt) as defaults:
         for n in nt.nodes:
             if n.bl_idname in SKIP or (names is not None and n.name not in names):
                 continue
+            if is_group(n) and n.show_options:
+                out.append((n.name, "options", 0, True))
             ref = []  # the node's defaults, looked up once and only if a socket needs them
 
             def default(n=n, ref=ref):
@@ -281,9 +292,14 @@ def plan(nt, keep=(), names=None):
 
 
 def _apply(nt, changes):
-    """Set the hide flag of each socket of `changes` (see plan); returns those that took."""
+    """Set the hide flag of each socket of `changes` (see plan), or show or hide a node's options;
+    returns those that took."""
     done = []
     for name, side, k, hide in changes:
+        if side == "options":
+            nt.nodes[name].show_options = not hide
+            done.append((name, side, k, hide))
+            continue
         s = getattr(nt.nodes[name], side)[k]
         s.hide = hide
         if s.hide == hide:  # Blender refuses to hide a linked socket
@@ -303,11 +319,14 @@ def revert(nt, changes):
 
 
 def expand(nt, names=None):
-    """Show every socket of tree nt (or of the nodes `names`). Returns how many were hidden."""
+    """Show every socket of tree nt (or of the nodes `names`), and the options of its group
+    nodes. Returns how many sockets were hidden."""
     shown = 0
     for n in nt.nodes:
         if n.bl_idname in SKIP or (names is not None and n.name not in names):
             continue
+        if is_group(n) and not n.show_options:
+            n.show_options = True
         for s in list(n.inputs) + list(n.outputs):
             if s.hide:
                 s.hide = False

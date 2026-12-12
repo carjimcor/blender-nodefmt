@@ -527,6 +527,10 @@ not available for a node's mode. The inputs of a panel that its checkbox switche
 Scale Limit of a Curve to Mesh with Miter Scale off, or a panel with a toggle of a node group) are
 hidden whatever their value, since the node does not use them. A socket hidden by hand that is linked or has a value is shown again.
 
+A group node also hides its options, as Show/Hide Node Options does in Blender: the row with the
+group's name, its number of users, the fake user and the asset mark. That leaves the title and
+the sockets.
+
 Which sockets are hidden is not part of what a tree computes, so the logic check (NF005) allows
 this one change and nothing else. **Collapse** and **Expand** in the panel do the same without a
 sort (see [Usage](USAGE.md#collapse-and-expand)).

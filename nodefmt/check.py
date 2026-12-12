@@ -182,8 +182,8 @@ def diff(a, b):
 
 class Snapshot:
     """Everything a format can change: node locations and parents, reroutes, links, copies of
-    input nodes (added or removed) and which sockets are hidden. Nodes are kept by name, never by
-    Python reference."""
+    input nodes (added or removed), which sockets are hidden and which nodes show their options.
+    Nodes are kept by name, never by Python reference."""
 
     def __init__(self, nt):
         """Record the layout state of tree `nt`."""
@@ -201,6 +201,7 @@ class Snapshot:
                 "key": keys.get(n.name),
                 "hide": [o.hide for o in n.outputs],
                 "hide_in": [s.hide for s in n.inputs],
+                "options": n.show_options,
             }
         self.reroutes = [
             (n.name, n.label, n.parent.name if n.parent else None, tuple(n.location))
@@ -307,6 +308,8 @@ class Snapshot:
         # last, with the links as they were: Blender does not hide a linked socket
         for name, info in self.nodes.items():
             n = nt.nodes[name]
+            if n.show_options != info["options"]:
+                n.show_options = info["options"]
             for socks, hidden in ((n.inputs, info["hide_in"]), (n.outputs, info["hide"])):
                 for s, h in zip(socks, hidden):
                     if s.hide != h:

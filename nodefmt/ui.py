@@ -417,7 +417,7 @@ class NODEFMT_OT_collapse_sockets(SocketsOperator, bpy.types.Operator):
         nt = context.space_data.edit_tree
         names = self.names(context)
         changes = collapse.collapse(nt, config(context).keep, names)
-        hidden = sum(1 for c in changes if c[3])
+        hidden = sum(1 for c in changes if c[3] and c[1] != "options")
         nodes = len({c[0] for c in changes})
         self.report({"INFO"}, f"Hid {hidden} sockets of {nodes} nodes in {self.where(names)}")
         _redraw_editors()

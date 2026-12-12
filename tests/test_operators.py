@@ -255,6 +255,11 @@ def collapse_tests():
     ray = nt.nodes.new("GeometryNodeRaycast")
     loose = nt.nodes.new("GeometryNodeMeshToPoints")  # nothing linked out: its outputs are left
     go = nt.nodes.new("NodeGroupOutput")
+    inner = bpy.data.node_groups.new("collapse inner", "GeometryNodeTree")
+    inner.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+    group = nt.nodes.new("GeometryNodeGroup")
+    group.node_tree = inner
+    group.location = (300, -400)
     tube = nt.nodes.new("GeometryNodeCurveToMesh")  # Miter Scale off: its limit is not used
     tube.location = (0, -400)
     text = nt.nodes.new("FunctionNodeFormatString")
@@ -299,6 +304,7 @@ def collapse_tests():
         tube.inputs["Miter Scale Limit"].hide and not tube.inputs["Scale"].hide,
         str(h.get(tube.name)),
     )
+    test("collapse hides the options of a group node", not group.show_options and tr.show_options)
     unused = sorted(s.name for s in ray.outputs if s.enabled and not s.is_linked)
     test(
         "collapse hides the unused outputs",
@@ -311,6 +317,7 @@ def collapse_tests():
     with override():
         r = bpy.ops.node.nodefmt_expand_sockets()
     test("expand shows every socket", r == {"FINISHED"} and hidden(nt) == {}, str(hidden(nt)))
+    test("expand shows the options of a group node", group.show_options)
     test("expand puts the logic back", not check.diff(fp, check.fingerprint(nt)))
 
     # the keep list, and only the selected nodes
@@ -356,13 +363,17 @@ def collapse_tests():
         found = {v.code for v in api.check_tree(nt, "relayout", ed, cfg)}
         test("no problems after the sort", not found, ", ".join(sorted(found)))
         snap.restore(nt, ed)
-        test("a snapshot puts the sockets back", not check.diff(fp, check.fingerprint(nt)))
+        test(
+            "a snapshot puts the sockets and the options back",
+            not check.diff(fp, check.fingerprint(nt)) and nt.nodes["Group"].show_options,
+        )
         api.format_tree(nt, "relayout", ed, cfg=rules.Config())
         left = {k: v for k, v in hidden(nt).items() if nt.nodes[k].bl_idname != "NodeGroupInput"}  # NF010 hides those
         test("a sort without NF050 hides nothing", left == {}, str(left))
     finally:
         ed.close()
     bpy.data.node_groups.remove(nt)
+    bpy.data.node_groups.remove(bpy.data.node_groups["collapse inner"])
 
 
 def check_tests(ui):

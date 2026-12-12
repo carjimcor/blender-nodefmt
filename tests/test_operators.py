@@ -274,7 +274,11 @@ def collapse_tests():
         n.location = (k * 240, 0)
     text.inputs["Format"].default_value = "{} m"
     empty.inputs["Format"].default_value = ""
-    go.inputs["Other"].default_value = 5.0  # not zero: stays
+    go.inputs["Other"].default_value = 5.0  # set by hand: stays
+    nt.interface.new_socket("Seven", in_out="OUTPUT", socket_type="NodeSocketFloat").default_value = 7.0
+    go.inputs["Seven"].default_value = 7.0  # the interface's default: goes
+    idle = nt.nodes.new("NodeGroupInput")  # nothing linked: every output goes all the same
+    idle.location = (1200, -400)
     nt.links.new(gi.outputs[0], tr.inputs[0])
     nt.links.new(tr.outputs[0], ray.inputs["Target Geometry"])
     nt.links.new(tr.outputs[0], go.inputs[0])
@@ -302,6 +306,11 @@ def collapse_tests():
         "collapse hides a factor of 1 a new node has",
         tr.inputs["Scale"].hide and tube.inputs["Scale"].hide and not one.inputs["Value"].hide,
         str((h.get(tr.name), h.get(tube.name), h.get(one.name))),
+    )
+    test(
+        "collapse on the Group Input and Output",
+        all(s.hide for s in idle.outputs) and go.inputs["Seven"].hide and not go.inputs["Other"].hide,
+        str((h.get(idle.name), h.get(go.name))),
     )
     test("collapse hides a zero", go.inputs["Level"].hide and ray.inputs["Attribute"].hide, str(h))
     test("collapse hides a menu left as it was", ray.inputs["Interpolation"].hide, str(h.get(ray.name)))

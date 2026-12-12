@@ -530,6 +530,10 @@ not available for a node's mode. The inputs of a panel that its checkbox switche
 Scale Limit of a Curve to Mesh with Miter Scale off, or a panel with a toggle of a node group) are
 hidden whatever their value, since the node does not use them. A socket hidden by hand that is linked or has a value is shown again.
 
+The Group Input and the Group Output always show only what is used. A Group Input hides every
+output that is not linked, also when none is. A Group Output keeps an input that is not linked
+only if its value was set by hand: it is not the default the group's interface gives it.
+
 A group node also hides its options, as Show/Hide Node Options does in Blender: the row with the
 group's name, its number of users, the fake user and the asset mark. That leaves the title and
 the sockets.

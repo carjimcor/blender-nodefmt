@@ -16,6 +16,9 @@ What Ctrl+H does on a node, for a whole tree, but a socket that says something s
 
 Hidden: every other input and, on a node with a linked output, every unlinked output. The outputs
 of a node with no linked output are left as they are (hiding them all leaves nothing to link).
+The Group Input and the Group Output always show only what is used: a Group Input hides every
+unlinked output, and a Group Output keeps an unlinked input only if its value was set by hand
+(it is not the default of the group's interface).
 A group node also hides its options (Blender's Show/Hide Node Options): the row with the group's
 name, its users, fake user and asset marks. Expand shows them again.
 
@@ -35,6 +38,7 @@ import bpy
 
 SKIP = ("NodeFrame", "NodeReroute")
 GROUP_OUTPUT = "NodeGroupOutput"
+GROUP_INPUT = "NodeGroupInput"
 SCRATCH = ".nodefmt_defaults"
 TOL = 1e-6
 # sockets shown on every tree, in the form of `collapse-keep` (see patterns())
@@ -251,12 +255,13 @@ def _valued(s):
 def _changed(s, ref):
     """True if input s holds a value worth showing. A number or vector: any value but zero, and
     but a factor of 1 that its node starts with (FACTORS); a text: any but the empty one. Another
-    type (a menu, a colour, an object): a value its node does not start with. ref:
+    type (a menu, a colour, an object): a value its node does not start with. On the Group Output
+    every type goes by that: a value set by hand stays, the interface's default goes. ref:
     Defaults.of(node), a function, called only when the node's defaults are needed."""
     if not _valued(s):
         return False
     v = _plain(s.default_value)
-    if s.type in PLAIN:
+    if s.type in PLAIN and s.node.bl_idname != GROUP_OUTPUT:
         if _zero(v):
             return False
         if s.bl_idname in FACTORS and _one(v):
@@ -298,7 +303,7 @@ def plan(nt, keep=(), names=None):
                 show = s.is_linked or _kept(n, s, pats) or (s.identifier not in off and _changed(s, default))
                 if s.hide == show:
                     out.append((n.name, "inputs", k, not show))
-            if not any(s.is_linked for s in n.outputs):
+            if n.bl_idname != GROUP_INPUT and not any(s.is_linked for s in n.outputs):
                 continue
             for k, s in enumerate(n.outputs):
                 if not s.enabled:

@@ -519,8 +519,8 @@ A socket stays when:
   something else: the Factor 0 of a Mix, a Scale of 0, 0, 0. A text stays unless it is empty. A
   hidden input still feeds its value to the node;
 - it is an input of another type (a menu, a colour, an object) that was changed: it differs from
-  the value a new node of that type has (for a group node and the Group Output, from the default
-  in the group's interface);
+  the value a new node of that type has (for a group node, from the default in the group's
+  interface);
 - it is in the keep list: `collapse-keep` in [nodefmt.toml](CONFIGURATION.md), or "Keep sockets"
   in the add-on.
 
@@ -530,9 +530,10 @@ not available for a node's mode. The inputs of a panel that its checkbox switche
 Scale Limit of a Curve to Mesh with Miter Scale off, or a panel with a toggle of a node group) are
 hidden whatever their value, since the node does not use them. A socket hidden by hand that is linked or has a value is shown again.
 
-The Group Input and the Group Output always show only what is used. A Group Input hides every
-output that is not linked, also when none is. A Group Output keeps an input that is not linked
-only if its value was set by hand: it is not the default the group's interface gives it.
+A Group Input always shows only what is used: it hides every output that is not linked, also
+when none is. A Group Output never hides an input with a value (a number, a text, a colour...),
+whatever it holds, since that value is what the group returns. Only an input that is not linked
+and has no value of its own, such as a Geometry, is hidden.
 
 A group node also hides its options, as Show/Hide Node Options does in Blender: the row with the
 group's name, its number of users, the fake user and the asset mark. That leaves the title and
@@ -546,9 +547,10 @@ sort (see [Usage](USAGE.md#collapse-and-expand)).
 Distribute Points on Faces, Instance on Points, Mesh Cone, Extrude Mesh, Raycast, Group Input and
 Output and others, in four short rows. With the rule, Transform Geometry keeps Geometry and its
 Scale of 2, 2, 2, Instance on Points loses its Scale of 1, 1, 1, Raycast keeps Target Geometry,
-Ray Direction, Ray Length and Hit Distance, and Group Input and Output keep only Geometry. The
-example is saved as built and its images are made without a sort, so the nodes stay where they
-are and only the sockets differ.
+Ray Direction, Ray Length and Hit Distance, Group Input keeps only Geometry, and Group Output
+keeps Geometry and its three values (Distance, Mask and Normal). The example is saved as built
+and its images are made without a sort, so the nodes stay where they are and only the sockets
+differ.
 
 **Off:** a sort does not hide or show any socket (but those of the Group Input copies of NF010).
 

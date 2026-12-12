@@ -32,14 +32,15 @@ def gid_of(s):
     return (n.name, "i", list(n.inputs).index(s))
 
 
-def comm_pair(n):
-    """Indices of the two inputs of a node that may be swapped, or None."""
+def comm_pair(n, hidden=False):
+    """Indices of the two inputs of a node that may be swapped, or None. hidden: count a hidden
+    input too (the logic fingerprint: hiding a socket does not change what the node computes)."""
     if n.bl_idname not in COMMUTATIVE:
         return None
     ops = COMMUTATIVE[n.bl_idname]
     if ops is not None and getattr(n, "operation", None) not in ops:
         return None
-    vis = [k for k, s in enumerate(n.inputs) if s.enabled and not s.hide]
+    vis = [k for k, s in enumerate(n.inputs) if s.enabled and (hidden or not s.hide)]
     if n.bl_idname == "FunctionNodeCompare":
         a = [k for k in vis if n.inputs[k].name == "A"]
         b = [k for k in vis if n.inputs[k].name == "B"]

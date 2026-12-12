@@ -279,15 +279,28 @@ def collapse_tests():
         n.location = (k * 240, 0)
     text.inputs["Format"].default_value = "{} m"
     empty.inputs["Format"].default_value = ""
-    go.inputs["Other"].default_value = 5.0  # set by hand: stays
+    go.inputs["Other"].default_value = 5.0  # a value on the Group Output: stays, whatever it is
     nt.interface.new_socket("Seven", in_out="OUTPUT", socket_type="NodeSocketFloat").default_value = 7.0
-    go.inputs["Seven"].default_value = 7.0  # the interface's default: goes
+    go.inputs["Seven"].default_value = 7.0  # the interface's default: stays too
+    nt.interface.new_socket("Spare", in_out="OUTPUT", socket_type="NodeSocketGeometry")  # no value: goes
     idle = nt.nodes.new("NodeGroupInput")  # nothing linked: every output goes all the same
     idle.location = (1200, -400)
     nt.links.new(gi.outputs[0], tr.inputs[0])
     nt.links.new(tr.outputs[0], ray.inputs["Target Geometry"])
     nt.links.new(tr.outputs[0], go.inputs[0])
     nt.links.new(ray.outputs["Hit Distance"], loose.inputs["Radius"])
+    # commutative pairs with one input linked and the other left as a new node has it
+    equal = nt.nodes.new("FunctionNodeCompare")
+    equal.data_type, equal.operation = "STRING", "EQUAL"
+    both = nt.nodes.new("FunctionNodeBooleanMath")
+    length = nt.nodes.new("FunctionNodeStringLength")
+    add = nt.nodes.new("FunctionNodeIntegerMath")
+    for k, n in enumerate((equal, both, length, add)):
+        n.location = (2100 + k * 240, -400)
+    nt.links.new(text.outputs[0], equal.inputs["A"])
+    nt.links.new(equal.outputs[0], both.inputs[0])
+    nt.links.new(text.outputs[0], length.inputs[0])
+    nt.links.new(length.outputs[0], add.inputs[0])
     show(nt.name)
     yield 0.3
     fp = check.fingerprint(nt)
@@ -314,7 +327,9 @@ def collapse_tests():
     )
     test(
         "collapse on the Group Input and Output",
-        all(s.hide for s in idle.outputs) and go.inputs["Seven"].hide and not go.inputs["Other"].hide,
+        all(s.hide for s in idle.outputs)
+        and not any(go.inputs[k].hide for k in ("Level", "Other", "Seven"))
+        and go.inputs["Spare"].hide,
         str((h.get(idle.name), h.get(go.name))),
     )
     test(
@@ -322,7 +337,7 @@ def collapse_tests():
         not zero.inputs[0].hide and not next(s for s in mix.inputs if s.enabled and s.name == "Factor").hide,
         str((h.get(zero.name), h.get(mix.name))),
     )
-    test("collapse hides a zero", go.inputs["Level"].hide and ray.inputs["Attribute"].hide, str(h))
+    test("collapse hides a zero", ray.inputs["Attribute"].hide, str(h))
     test("collapse hides a menu left as it was", ray.inputs["Interpolation"].hide, str(h.get(ray.name)))
     test(
         "collapse keeps a text, hides an empty one",
@@ -341,6 +356,8 @@ def collapse_tests():
         unused and h.get(ray.name, ([], []))[1] == unused and not any(s.hide for s in loose.outputs),
         str(h.get(ray.name)),
     )
+    pairs = [n.name for n in (equal, both, add) if any(s.hide for s in n.inputs if s.enabled)]
+    test("collapse hides the free input of a commutative pair", len(pairs) == 3, str(pairs))
     test("collapse changes only what is hidden", not check.diff(check.shown(fp), check.shown(check.fingerprint(nt))))
     test("collapse twice changes nothing", collapse.plan(nt) == [])
     test("no scratch tree is left", collapse.SCRATCH not in bpy.data.node_groups)

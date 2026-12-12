@@ -17,9 +17,9 @@ What Ctrl+H does on a node, for a whole tree, but a socket that says something s
 
 Hidden: every other input and, on a node with a linked output, every unlinked output. The outputs
 of a node with no linked output are left as they are (hiding them all leaves nothing to link).
-The Group Input and the Group Output always show only what is used: a Group Input hides every
-unlinked output, and a Group Output keeps an unlinked input only if its value was set by hand
-(it is not the default of the group's interface).
+A Group Input always shows only what is used: it hides every unlinked output. A Group Output
+never hides an input with a value (a number, a text, a colour...), whatever it holds: that value
+is what the group returns. Only an unlinked input with no value of its own (a Geometry) goes.
 A group node also hides its options (Blender's Show/Hide Node Options): the row with the group's
 name, its users, fake user and asset marks. Expand shows them again.
 
@@ -28,7 +28,7 @@ switched off by its checkbox (the Miter Scale Limit of a Curve to Mesh with Mite
 hidden whatever their value: the node does not use them.
 
 The values a new node has come from one of the same type and options, made in a scratch tree
-that is removed again; for a group node and the Group Output, from the group's interface. A
+that is removed again; for a group node, from the group's interface. A
 socket the new node does not have (an item added to a zone, a Capture Attribute, ...) counts as
 changed when its value is not zero.
 """
@@ -202,8 +202,6 @@ class Defaults:
     def of(self, n):
         """{identifier: default value} of the inputs of node n, or None if it is not known (a
         node that cannot be made in a scratch tree)."""
-        if n.bl_idname == GROUP_OUTPUT:
-            return self._interface(self.nt, "OUTPUT")
         if is_group(n):
             return self._interface(n.node_tree, "INPUT") if n.node_tree else {}
         opts = _options(n)
@@ -260,13 +258,15 @@ def _changed(s, ref):
     """True if input s holds a value worth showing. A number or vector: any value but one that
     changes nothing and that its node starts with: a zero, or a scale of 1 (_unit). A zero set
     by hand where a new node has something else stays (the Factor 0 of a Mix, a Scale of
-    0, 0, 0). A text: any but the empty one. Another type (a menu, a colour, an object), and
-    every type on the Group Output: a value its node does not start with. ref: Defaults.of(node),
-    a function, called only when the node's defaults are needed."""
+    0, 0, 0). A text: any but the empty one. Another type (a menu, a colour, an object): a value
+    its node does not start with. On the Group Output: any value, since the group returns it.
+    ref: Defaults.of(node), a function, called only when the node's defaults are needed."""
     if not _valued(s):
         return False
+    if s.node.bl_idname == GROUP_OUTPUT:
+        return True
     v = _plain(s.default_value)
-    plain = s.type in PLAIN and s.node.bl_idname != GROUP_OUTPUT
+    plain = s.type in PLAIN
     if plain and s.type == "STRING":
         return not _zero(v)
     if plain and not _zero(v) and not (_unit(s) and _one(v)):

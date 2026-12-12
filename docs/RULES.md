@@ -512,9 +512,12 @@ A socket stays when:
 - it is linked;
 - it is an input with a value: a number or a vector that is not zero, or a text that is not
   empty. It does not matter whether that is the value a new node has: the Ray Direction 0, 0, -1
-  of a Raycast and the Scale 1, 1, 1 of a Transform Geometry stay, a Translation of 0, 0, 0 and
-  an empty Format of a Format String go. A hidden input still feeds its value to the node, so
-  only a zero or an empty text is ever out of sight;
+  and the Ray Length 100 of a Raycast stay, a Translation of 0, 0, 0 and an empty Format of a
+  Format String go. One exception: a factor of 1 that a new node also has is hidden, since it
+  changes nothing: the Scale 1, 1, 1 of a Transform Geometry, the Scale 1 of a Curve to Mesh, a
+  checkbox that starts ticked. A Scale of 2, 2, 2 stays, and so does a count or a size of 1
+  (Side Segments 1, Radius 1 m), which is not a factor. A hidden input still feeds its value to
+  the node;
 - it is an input of another type (a menu, a colour, an object) that was changed: it differs from
   the value a new node of that type has (for a group node and the Group Output, from the default
   in the group's interface);
@@ -537,10 +540,11 @@ sort (see [Usage](USAGE.md#collapse-and-expand)).
 
 **Example:** a grid of nodes that come with many sockets and use few: Transform Geometry,
 Distribute Points on Faces, Instance on Points, Mesh Cone, Extrude Mesh, Raycast, Group Input and
-Output and others, in four short rows. With the rule, Transform Geometry keeps Geometry and
-Scale, Raycast keeps Target Geometry, Ray Direction, Ray Length and Hit Distance, and Group Input
-and Output keep only Geometry. The example is saved as built and its images are made without a
-sort, so the nodes stay where they are and only the sockets differ.
+Output and others, in four short rows. With the rule, Transform Geometry keeps Geometry and its
+Scale of 2, 2, 2, Instance on Points loses its Scale of 1, 1, 1, Raycast keeps Target Geometry,
+Ray Direction, Ray Length and Hit Distance, and Group Input and Output keep only Geometry. The
+example is saved as built and its images are made without a sort, so the nodes stay where they
+are and only the sockets differ.
 
 **Off:** a sort does not hide or show any socket (but those of the Group Input copies of NF010).
 

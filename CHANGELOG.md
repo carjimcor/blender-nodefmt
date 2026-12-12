@@ -4,8 +4,8 @@
 
 - New rule NF050 collapsed-sockets, off by default: a sort first hides the sockets a node does
   not use, as Ctrl+H does. A socket stays when it is linked, when it is an input with a value (a
-  number or vector that is not zero, a text that is not empty, a menu or colour that was
-  changed), or when it is in
+  number or vector that is not zero, but for a factor left at 1 such as a Scale of 1, 1, 1; a
+  text that is not empty; a menu or colour that was changed), or when it is in
   the new keep list: `collapse-keep` in `nodefmt.toml`, "Keep sockets" in the add-on (example
   `NF050`). A group node also hides its options, the row with the group's name.
 - New buttons Collapse and Expand in the panel: hide the unused sockets of every node of the

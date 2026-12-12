@@ -61,7 +61,8 @@ collapsed-sockets are off by default; see [Rules](RULES.md) for what they do.
 
 **Collapse** hides the sockets the nodes of the tree do not use, as Ctrl+H does on one node, and
 **Expand** shows every socket again. Collapse keeps the linked sockets, the inputs with a value
-(a number that is not zero, a text that is not empty, a menu or colour that was changed) and the
+(a number that is not zero, but for a Scale left at 1; a text that is not empty; a menu or colour
+that was changed) and the
 sockets of the keep list
 ("Keep sockets" in the Rules section, or `collapse-keep` in
 [nodefmt.toml](CONFIGURATION.md)). Collapse also hides the options of the group

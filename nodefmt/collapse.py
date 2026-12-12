@@ -4,10 +4,11 @@
 What Ctrl+H does on a node, for a whole tree, but a socket that says something stays:
 
 - a linked socket;
-- an input with a value: a number or a vector that is not zero (the Ray Direction 0, 0, -1 of a
-  Raycast, the Scale 1, 1, 1 of a Transform Geometry) or a text that is not empty, whether or
-  not that is the value a new node has. A hidden input still feeds its value to the node, so
-  only a zero or an empty text goes unseen;
+- an input with a value: a number or a vector that is not zero (the Ray Direction 0, 0, -1 and
+  the Ray Length 100 of a Raycast, even though a new node has them) or a text that is not empty.
+  One exception: a factor of 1 that a new node also has (the Scale 1, 1, 1 of a Transform
+  Geometry, a checkbox that starts ticked) is hidden, since it changes nothing; a Scale of
+  2, 2, 2 stays. A hidden input still feeds its value to the node;
 - an input of another type (a menu, a colour, an object) that was changed: it differs from the
   value a new node of that type has;
 - a socket named in the keep list (KEEP, plus `collapse-keep` in nodefmt.toml or the add-on
@@ -226,8 +227,19 @@ class Defaults:
 
 
 # socket types whose value says something whenever it is not zero (numbers) or not empty (text),
-# whatever a new node starts with: the Ray Direction 0, 0, -1 of a Raycast stays on screen
+# even when a new node starts with it: the Ray Direction 0, 0, -1 of a Raycast stays on screen
 PLAIN = ("VALUE", "INT", "BOOLEAN", "VECTOR", "ROTATION", "STRING")
+# sockets without a unit, where 1 is a factor that changes nothing (a Scale of 1, 1, 1, a checkbox
+# that starts ticked): at 1 they are hidden if a new node has that value. A count (Segments 1) or
+# a size (Radius 1 m) is not one of these
+FACTORS = ("NodeSocketFloat", "NodeSocketFloatFactor", "NodeSocketVector", "NodeSocketVectorXYZ", "NodeSocketBool")
+
+
+def _one(v):
+    """True if a plain value is 1 (a vector: every component)."""
+    if isinstance(v, tuple):
+        return bool(v) and all(abs(x - 1.0) <= TOL for x in v)
+    return isinstance(v, (int, float)) and abs(v - 1.0) <= TOL
 
 
 def _valued(s):
@@ -237,14 +249,20 @@ def _valued(s):
 
 
 def _changed(s, ref):
-    """True if input s holds a value worth showing. A number or vector: any value but zero; a
-    text: any but the empty one. Another type (a menu, a colour, an object): a value its node
-    does not start with. ref: Defaults.of(node), a function, called only for those."""
+    """True if input s holds a value worth showing. A number or vector: any value but zero, and
+    but a factor of 1 that its node starts with (FACTORS); a text: any but the empty one. Another
+    type (a menu, a colour, an object): a value its node does not start with. ref:
+    Defaults.of(node), a function, called only when the node's defaults are needed."""
     if not _valued(s):
         return False
     v = _plain(s.default_value)
     if s.type in PLAIN:
-        return not _zero(v)
+        if _zero(v):
+            return False
+        if s.bl_idname in FACTORS and _one(v):
+            ref = ref()
+            return ref is None or s.identifier not in ref or not _same(v, ref[s.identifier])
+        return True
     ref = ref()
     if ref is None:
         return True

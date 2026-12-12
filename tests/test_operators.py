@@ -260,6 +260,12 @@ def collapse_tests():
     group = nt.nodes.new("GeometryNodeGroup")
     group.node_tree = inner
     group.location = (300, -400)
+    big = nt.nodes.new("GeometryNodeTransform")
+    big.location = (600, -400)
+    big.inputs["Scale"].default_value = (2.0, 2.0, 2.0)
+    one = nt.nodes.new("ShaderNodeMath")  # 1 where a new node has 0.5: stays
+    one.location = (900, -400)
+    one.inputs[0].default_value = 1.0
     tube = nt.nodes.new("GeometryNodeCurveToMesh")  # Miter Scale off: its limit is not used
     tube.location = (0, -400)
     text = nt.nodes.new("FunctionNodeFormatString")
@@ -286,11 +292,16 @@ def collapse_tests():
     )
     test(
         "collapse keeps a value that is not zero",
-        not tr.inputs["Scale"].hide  # 1, 1, 1: what a new node has, and still shown
-        and not ray.inputs["Ray Direction"].hide  # 0, 0, -1
+        not big.inputs["Scale"].hide  # 2, 2, 2
+        and not ray.inputs["Ray Direction"].hide  # 0, 0, -1: what a new node has, and still shown
         and not ray.inputs["Ray Length"].hide
         and not go.inputs["Other"].hide,
         str(h),
+    )
+    test(
+        "collapse hides a factor of 1 a new node has",
+        tr.inputs["Scale"].hide and tube.inputs["Scale"].hide and not one.inputs["Value"].hide,
+        str((h.get(tr.name), h.get(tube.name), h.get(one.name))),
     )
     test("collapse hides a zero", go.inputs["Level"].hide and ray.inputs["Attribute"].hide, str(h))
     test("collapse hides a menu left as it was", ray.inputs["Interpolation"].hide, str(h.get(ray.name)))
@@ -301,7 +312,7 @@ def collapse_tests():
     )
     test(
         "collapse hides the inputs of a panel switched off",
-        tube.inputs["Miter Scale Limit"].hide and not tube.inputs["Scale"].hide,
+        tube.inputs["Miter Scale Limit"].hide and tube.inputs["Miter Scale"].hide,
         str(h.get(tube.name)),
     )
     test("collapse hides the options of a group node", not group.show_options and tr.show_options)

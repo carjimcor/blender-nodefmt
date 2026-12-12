@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.16.1
+
+A fix for NF050 collapsed-sockets, the rule added in 0.16.0. With the default rules, node
+positions are the same as in 0.16.0.
 
 - NF050: a value set by hand is never hidden. A zero is hidden only where a new node has a zero
   too, so the Factor 0 of a Mix or a Scale of 0, 0, 0 stays. A 1 is hidden only on a scale (an

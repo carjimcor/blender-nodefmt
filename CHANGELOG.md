@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- NF050: a value set by hand is never hidden. A zero is hidden only where a new node has a zero
+  too, so the Factor 0 of a Mix or a Scale of 0, 0, 0 stays. A 1 is hidden only on a scale (an
+  input with Scale in its name) or a checkbox that a new node has at 1: the Factor 1 of a Mix,
+  a Max of 1, a Density of 1 and the like stay on screen.
+
 ## 0.16.0
 
 A new rule that hides unused sockets, and a fix for a crash. With the default rules, node

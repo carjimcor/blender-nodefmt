@@ -263,6 +263,11 @@ def collapse_tests():
     big = nt.nodes.new("GeometryNodeTransform")
     big.location = (600, -400)
     big.inputs["Scale"].default_value = (2.0, 2.0, 2.0)
+    mix = nt.nodes.new("ShaderNodeMix")  # Factor 1, as a new node has it: not a scale, stays
+    mix.location = (1500, -400)
+    zero = nt.nodes.new("ShaderNodeMath")  # 0 where a new node has 0.5: set by hand, stays
+    zero.location = (1800, -400)
+    zero.inputs[0].default_value = 0.0
     one = nt.nodes.new("ShaderNodeMath")  # 1 where a new node has 0.5: stays
     one.location = (900, -400)
     one.inputs[0].default_value = 1.0
@@ -303,7 +308,7 @@ def collapse_tests():
         str(h),
     )
     test(
-        "collapse hides a factor of 1 a new node has",
+        "collapse hides a scale of 1 a new node has",
         tr.inputs["Scale"].hide and tube.inputs["Scale"].hide and not one.inputs["Value"].hide,
         str((h.get(tr.name), h.get(tube.name), h.get(one.name))),
     )
@@ -311,6 +316,11 @@ def collapse_tests():
         "collapse on the Group Input and Output",
         all(s.hide for s in idle.outputs) and go.inputs["Seven"].hide and not go.inputs["Other"].hide,
         str((h.get(idle.name), h.get(go.name))),
+    )
+    test(
+        "collapse keeps a zero set by hand and a 1 that is not a scale",
+        not zero.inputs[0].hide and not next(s for s in mix.inputs if s.enabled and s.name == "Factor").hide,
+        str((h.get(zero.name), h.get(mix.name))),
     )
     test("collapse hides a zero", go.inputs["Level"].hide and ray.inputs["Attribute"].hide, str(h))
     test("collapse hides a menu left as it was", ray.inputs["Interpolation"].hide, str(h.get(ray.name)))

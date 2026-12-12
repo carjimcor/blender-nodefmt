@@ -113,10 +113,11 @@ def fingerprint(nt):
             "outputs": [_sock(s) for s in n.outputs],
             "paired": getattr(getattr(n, "paired_output", None), "name", None),
         }
-        p = comm_pair(n)
+        p = comm_pair(n, hidden=True)
         if p:
             # a commutative pair (Add, Multiply, AND, Equal, ...): which input gets which link
-            # does not matter; stored values stay in "inputs" (a swap moves links only)
+            # does not matter; stored values stay in "inputs" (a swap moves links only). A
+            # hidden input is still one of the pair: NF050 hides an unlinked one
             a, b = n.inputs[p[0]], n.inputs[p[1]]
             comm[(n.name, a.identifier)] = comm[(n.name, b.identifier)] = n.name
             nodes[n.name]["pair"] = sorted([repr(_state(a, name)), repr(_state(b, name))])

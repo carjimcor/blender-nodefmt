@@ -234,6 +234,10 @@ def shoot_panel(path):
     return box
 
 
+NO_SORT = ("NF050",)  # rules that move no node: shown without a sort, so only their effect differs
+WIDTH = {"NF050": 1000.0}  # examples with many nodes: a wider image (pixels) than --width
+
+
 def fingerprint_digest(nt):
     """The first 12 hex digits of a hash of the tree's logic fingerprint (check.fingerprint)."""
     import hashlib
@@ -247,11 +251,14 @@ def fingerprint_digest(nt):
 def make_pair(code, before, after, ed):
     """Sort the two copies of example `code` for its images: a guarantee is shown as it is and
     after a sort with no style rules; a style rule after a sort with every style rule off and
-    after a sort with only that rule. Returns the violations of the rule in the before tree."""
-    from nodefmt import api, rules
+    after a sort with only that rule; a rule that moves nothing (NO_SORT) as it is and with the
+    rule applied on its own. Returns the violations of the rule in the before tree."""
+    from nodefmt import api, collapse, rules
 
     guarantees = frozenset(rules.GUARANTEES)
-    if code in rules.STYLE:
+    if code in NO_SORT:
+        collapse.collapse(after)
+    elif code in rules.STYLE:
         api.format_tree(before, "relayout", ed, cfg=rules.Config(guarantees))
         api.format_tree(after, "relayout", ed, cfg=rules.Config(guarantees | {code}))
     else:
@@ -303,7 +310,7 @@ def run():
             ed.show(before)
             wb = bbox(before)
             width = max(wb[2] - wb[0], wa[2] - wa[0])
-            zoom = min(ARGS.zoom, ARGS.width / width)
+            zoom = min(ARGS.zoom, WIDTH.get(name, ARGS.width) / width)
             MARKS[:] = [(v.x, v.y, v.code) for v in vs if v.code == code and (v.x, v.y) != (0.0, 0.0)]
             for nt, when in ((before, "before"), (after, "after")):
                 ed.show(nt)

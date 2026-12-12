@@ -6,7 +6,7 @@
 Writes examples/NF0xx.blend, each holding one Geometry Nodes group "NF0xx <rule name>" (fake
 user, no objects, no screens); NF0xx-<what>.blend is a second example of a rule (group "NF0xx
 <rule name> (<what>)") and selection.blend is for Sort Selection. A style rule's example is saved
-sorted with every style rule off (see main()). An example meant for another UI scale stores it
+sorted with every style rule off (see main(); NF050 is saved as built). An example meant for another UI scale stores it
 in the group's custom property "nodefmt_ui_scale" (NF003-rows: 1.4, NF034: 1.25). Runs with
 Blender's window (reroutes are placed from socket positions, which only exist once a tree is
 drawn) and closes itself.
@@ -686,6 +686,63 @@ def nf041():
     return t
 
 
+def nf050():
+    """A grid of nodes that come with many sockets and use few (Transform Geometry, Raycast,
+    Instance on Points, Mesh Cone, Group Input and Output, ...), in four short rows: with the
+    rule off every node shows all its sockets. Saved as built (AS_BUILT), so its images show the
+    same grid before and after and only the sockets differ."""
+    t = Tree(
+        "NF050",
+        inputs=(("Geometry", "Geometry"), ("Density", "Float"), ("Seed", "Int"), ("Target", "Object")),
+        outputs=(("Geometry", "Geometry"), ("Distance", "Float"), ("Mask", "Bool"), ("Normal", "Vector")),
+    )
+    xs = (0, 260, 520, 800, 1060)
+    # geometry in, points scattered on it, an instance on each
+    y = 0
+    gi = t.node("NodeGroupInput", xs[0], y)
+    tr = t.node("GeometryNodeTransform", xs[1], y)
+    tr.inputs["Scale"].default_value = (2.0, 2.0, 2.0)
+    dp = t.node("GeometryNodeDistributePointsOnFaces", xs[2], y)
+    ip = t.node("GeometryNodeInstanceOnPoints", xs[3], y)
+    go = t.node("NodeGroupOutput", xs[4], y)
+    t.link(gi, "Geometry", tr, "Geometry")
+    t.link(tr, "Geometry", dp, "Mesh")
+    t.link(dp, "Points", ip, "Points")
+    t.link(dp, "Rotation", ip, "Rotation")
+    t.link(ip, "Instances", go, "Geometry")
+    # a cone, extruded, moved, and a ray cast at it
+    y = -380
+    co = t.node("GeometryNodeMeshCone", xs[0], y)
+    ex = t.node("GeometryNodeExtrudeMesh", xs[1], y)
+    sp = t.node("GeometryNodeSetPosition", xs[2], y)
+    sp.inputs["Offset"].default_value = (0.0, 0.0, 1.0)
+    rc = t.node("GeometryNodeRaycast", xs[3], y)
+    mr = t.node("ShaderNodeMapRange", xs[4], y)
+    mr.inputs["To Max"].default_value = 10.0
+    t.link(co, "Mesh", ex, "Mesh")
+    t.link(ex, "Mesh", sp, "Geometry")
+    t.link(sp, "Geometry", rc, "Target Geometry")
+    t.link(rc, "Hit Distance", mr, "Value")
+    # a circle swept into a tube, with a named attribute
+    y = -740
+    cc = t.node("GeometryNodeCurvePrimitiveCircle", xs[0], y)
+    cm = t.node("GeometryNodeCurveToMesh", xs[1], y)
+    sa = t.node("GeometryNodeStoreNamedAttribute", xs[2], y)
+    sa.inputs["Name"].default_value = "height"
+    t.link(cc, "Curve", cm, "Curve")
+    t.link(cm, "Mesh", sa, "Geometry")
+    # the height of each point, as a vector
+    y = -980
+    po = t.node("GeometryNodeInputPosition", xs[0], y)
+    sx = t.node("ShaderNodeSeparateXYZ", xs[1], y)
+    cx = t.node("ShaderNodeCombineXYZ", xs[2], y)
+    vm = t.node("ShaderNodeVectorMath", xs[3], y, operation="SCALE")
+    t.link(po, "Position", sx, "Vector")
+    t.link(sx, "Z", cx, "Z")
+    t.link(cx, "Vector", vm, 0)
+    return t
+
+
 def selection():
     """For Sort Selection: a messy frame "Sort me" in a sorted tree, linked to the rest on both
     sides (a Value node feeds it, Join Geometry takes two of its outputs). The frame is selected."""
@@ -715,6 +772,7 @@ def selection():
 
 
 EXTRAS = {"selection": selection}  # examples for other tests (not of a rule)
+AS_BUILT = ("NF050",)  # style rule examples saved as built, not sorted, with every socket showing
 
 # file name -> builder; a name "NF0xx-<what>" is a second example of rule NF0xx
 EXAMPLES = {
@@ -745,6 +803,7 @@ EXAMPLES = {
     "NF036": nf036,
     "NF040": nf040,
     "NF041": nf041,
+    "NF050": nf050,
 }
 
 
@@ -752,7 +811,7 @@ def main():
     """Build every example (or the --only ones) and write each to its own file. A style rule's
     example is saved sorted with every style rule off, so the file shows the rule broken the way
     the formatter leaves it when the rule is off."""
-    from nodefmt import api, rules
+    from nodefmt import api, collapse, rules
     from nodefmt.draw import Editor
 
     os.makedirs(ARGS.out, exist_ok=True)
@@ -764,7 +823,11 @@ def main():
             bpy.context.preferences.view.ui_scale = 1.0  # in memory only: positions are made at scale 1
             t = make()
             t.finish(ed)
-            if code.split("-")[0] in rules.STYLE:
+            if code in AS_BUILT:
+                collapse.expand(t.nt)
+                for n in t.nt.nodes:
+                    n.select = False
+            elif code.split("-")[0] in rules.STYLE:
                 bpy.context.preferences.view.ui_scale = t.nt.get(SCALE_KEY, 1.0)
                 api.format_tree(t.nt, "relayout", ed, cfg=rules.Config(rules.GUARANTEES))
                 for n in t.nt.nodes:

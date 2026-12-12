@@ -14,7 +14,7 @@ import traceback
 
 import bpy
 
-from . import api, capture, check, lint, rules
+from . import api, capture, check, collapse, lint, rules
 from .draw import Editor
 from .sockets import UnsupportedBlender
 
@@ -45,7 +45,7 @@ def config(context):
         return rules.Config()
     on = [c for c in rules.STYLE if getattr(p, "rule_" + c, c not in rules.OPT_IN)]
     enabled = rules.resolve(on, []) if on else rules.resolve(None, ["ALL"])
-    return rules.Config(enabled, straight=p.straight_tolerance)
+    return rules.Config(enabled, straight=p.straight_tolerance, keep=rules.keep_list(p.collapse_keep))
 
 
 def _rule_props():
@@ -78,6 +78,12 @@ class NODEFMT_AddonPreferences(bpy.types.AddonPreferences):
             description="Pixels a wire may be off the horizontal or vertical without a bend of two reroutes "
             "(0: every step gets a bend)",
         ),
+        "collapse_keep": bpy.props.StringProperty(
+            name="Keep sockets",
+            default="",
+            description="Sockets Collapse Sockets and NF050 never hide, separated by commas: a socket name "
+            "(Selection) or Node.Socket (Transform Geometry.Translation); * stands for any",
+        ),
     }
 
     def draw(self, context):
@@ -85,6 +91,7 @@ class NODEFMT_AddonPreferences(bpy.types.AddonPreferences):
         col = self.layout.column()
         col.prop(self, "use_config_file")
         col.prop(self, "straight_tolerance")
+        col.prop(self, "collapse_keep")
         col.label(text="Style rules (guarantees NF001-NF005 are always on):")
         for code in rules.STYLE:
             col.prop(self, "rule_" + code)
@@ -358,6 +365,82 @@ class NODEFMT_OT_sort_selection(bpy.types.Operator):
             ed.close()
         moved = " (moved to clear the nodes around it)" if any(st["moved"]) else ""
         self.report({"INFO"}, f"Sorted {st['nodes']} nodes of {st['tree']}{moved}")
+        return {"FINISHED"}
+
+
+class SocketsOperator:
+    """Mixin for Collapse Sockets and Expand Sockets: the selected nodes if any node is selected
+    and "Selected Only" is on, else every node of the tree. One undo step."""
+
+    bl_options = {"REGISTER", "UNDO"}  # noqa: RUF012 - the bpy idiom
+
+    @classmethod
+    def poll(cls, context):
+        """Available in a node editor showing a local tree, when no sort or capture runs."""
+        sp = context.space_data
+        return (
+            _JOB["job"] is None
+            and _CAPTURE["job"] is None
+            and sp is not None
+            and sp.type == "NODE_EDITOR"
+            and sp.edit_tree is not None
+            and sp.edit_tree.is_editable
+        )
+
+    def names(self, context):
+        """The names of the nodes to change, or None for every node."""
+        if not self.selected_only:
+            return None
+        return {n.name for n in context.space_data.edit_tree.nodes if n.select}
+
+    def where(self, names):
+        """'the selected nodes' or 'the tree', for the report."""
+        return "the tree" if names is None else f"the {len(names)} selected nodes"
+
+
+class NODEFMT_OT_collapse_sockets(SocketsOperator, bpy.types.Operator):
+    """Hide the sockets the nodes do not use (collapse.py)."""
+
+    bl_idname = "node.nodefmt_collapse_sockets"
+    bl_label = "Collapse Sockets"
+    bl_description = (
+        "Hide the sockets the nodes of this tree do not use, as Ctrl+H does. Linked sockets, inputs "
+        "with a value (not zero, not an empty text) and the sockets of the keep list stay"
+    )
+
+    selected_only: bpy.props.BoolProperty(
+        name="Selected Only", default=False, description="Change only the selected nodes"
+    )
+
+    def execute(self, context):
+        """Collapse the nodes of the edited tree."""
+        nt = context.space_data.edit_tree
+        names = self.names(context)
+        changes = collapse.collapse(nt, config(context).keep, names)
+        hidden = sum(1 for c in changes if c[3])
+        nodes = len({c[0] for c in changes})
+        self.report({"INFO"}, f"Hid {hidden} sockets of {nodes} nodes in {self.where(names)}")
+        _redraw_editors()
+        return {"FINISHED"}
+
+
+class NODEFMT_OT_expand_sockets(SocketsOperator, bpy.types.Operator):
+    """Show every socket of the nodes again."""
+
+    bl_idname = "node.nodefmt_expand_sockets"
+    bl_label = "Expand Sockets"
+    bl_description = "Show every hidden socket of the nodes of this tree again"
+
+    selected_only: bpy.props.BoolProperty(
+        name="Selected Only", default=False, description="Change only the selected nodes"
+    )
+
+    def execute(self, context):
+        """Show every socket of the nodes of the edited tree."""
+        names = self.names(context)
+        shown = collapse.expand(context.space_data.edit_tree, names)
+        self.report({"INFO"}, f"Showed {shown} hidden sockets in {self.where(names)}")
+        _redraw_editors()
         return {"FINISHED"}
 
 
@@ -751,6 +834,9 @@ class NODEFMT_PT_panel(bpy.types.Panel):
         col.operator(NODEFMT_OT_sort_selection.bl_idname, icon="RESTRICT_SELECT_OFF")
         col.operator(NODEFMT_OT_sort_all.bl_idname, icon="FILE_BLEND")
         col.operator(NODEFMT_OT_check.bl_idname, icon="VIEWZOOM")
+        row = col.row(align=True)
+        row.operator(NODEFMT_OT_collapse_sockets.bl_idname, text="Collapse", icon="HIDE_ON")
+        row.operator(NODEFMT_OT_expand_sockets.bl_idname, text="Expand", icon="HIDE_OFF")
         col.prop(context.window_manager, "nodefmt_mode", text="")
         col.label(text=f"Wires exact at UI scale {context.preferences.system.ui_scale:g}")
         cfg = config(context)
@@ -879,6 +965,7 @@ class NODEFMT_PT_rules(bpy.types.Panel):
         sub.enabled = not cfg.source
         for code in rules.STYLE:
             sub.prop(p, "rule_" + code)
+        sub.prop(p, "collapse_keep", text="Keep")
 
 
 CLASSES = (
@@ -889,6 +976,8 @@ CLASSES = (
     NODEFMT_OT_sort_all,
     NODEFMT_OT_check,
     NODEFMT_OT_show_violation,
+    NODEFMT_OT_collapse_sockets,
+    NODEFMT_OT_expand_sockets,
     NODEFMT_OT_capture_tree,
     NODEFMT_PT_panel,
     NODEFMT_PT_check,

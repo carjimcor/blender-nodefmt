@@ -7,7 +7,7 @@ from collections import deque, namedtuple
 
 import bpy
 
-from . import blend, check, dup, lint, model, ortho, rules, stop
+from . import blend, check, collapse, dup, lint, model, ortho, rules, stop
 from .draw import Editor
 from .layout import Formatter
 
@@ -324,7 +324,10 @@ def _format_steps(nt, mode, editor, duplicates, swaps, cfg):
     try:
         editor.show(nt)
         snap = check.Snapshot(nt)
-        before = check.fingerprint(nt)
+        try:
+            start, before = collapse.before_sort(nt, cfg)  # NF050: the unused sockets hidden
+        except RuntimeError as e:
+            raise LogicChanged(f"{tree_name(nt)}: {e}, reverted") from e
         made = copies = swapped = 0
         # repeat until nothing moves: 'keep' starts from the current layout, and copies and swaps
         # change the graph that 'relayout' works on
@@ -344,7 +347,7 @@ def _format_steps(nt, mode, editor, duplicates, swaps, cfg):
                 swapped += len(f.swapped)
             except Exception as e:
                 snap.restore(nt, editor)
-                again = check.diff(before, check.fingerprint(nt))
+                again = check.diff(start, check.fingerprint(nt))
                 raise LogicChanged(
                     f"{tree_name(nt)}: format failed ({e}), reverted "
                     f"({'restore OK' if not again else 'RESTORE FAILED'})"
@@ -352,7 +355,7 @@ def _format_steps(nt, mode, editor, duplicates, swaps, cfg):
             d = check.diff(before, check.fingerprint(nt))
             if d:
                 snap.restore(nt, editor)
-                again = check.diff(before, check.fingerprint(nt))
+                again = check.diff(start, check.fingerprint(nt))
                 raise LogicChanged(
                     f"{tree_name(nt)}: format changed the logic, reverted "
                     f"({'restore OK' if not again else 'RESTORE FAILED'}): {d[:3]}"
@@ -446,7 +449,7 @@ def all_trees():
 
 
 def check_tree(nt, mode="relayout", editor=None, cfg=None, formatted=True):
-    """The lint.Violations (y up) of tree nt for the enabled rules of cfg, NF010 and NF011
+    """The lint.Violations (y up) of tree nt for the enabled rules of cfg, NF010, NF011 and NF050
     included. formatted=True also adds NF900 not-formatted, with the nodes a format would move
     (see unformatted). The tree is left unchanged."""
     from . import metrics
@@ -484,6 +487,19 @@ def check_tree(nt, mode="relayout", editor=None, cfg=None, formatted=True):
                 )
         if cfg.on("NF011"):
             out += _comm_crossings(d, model.Model(data))
+        if cfg.on("NF050"):
+            names = collapse.pending(nt, cfg.keep)
+            if names:
+                out.append(
+                    lint.Violation(
+                        "NF050",
+                        rules.NAMES["NF050"],
+                        f"{len(names)} nodes show sockets they do not use, or hide one they use",
+                        0.0,
+                        0.0,
+                        tuple(names),
+                    )
+                )
         if formatted:
             moved = unformatted(nt, mode, editor, cfg)
             if moved is not None:

@@ -7,7 +7,7 @@
 
 Options:
   --select CODES     rules to apply and check (comma-separated codes, prefixes, names or ALL;
-                     default: the config's, else all but the opt-in rules NF022, NF023, NF035)
+                     default: the config's, else all but the opt-in rules NF022, NF023, NF035, NF050)
   --ignore CODES     rules to switch off (added to the config file's ignore list)
   --config PATH      a nodefmt.toml to use (default: the first one found from the .blend's folder up)
   --ui-scale S       the Resolution Scale to format for (default: the config's, else Blender's)

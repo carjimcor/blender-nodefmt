@@ -17,7 +17,7 @@ reroutes or what is inside a selected frame. Everything else stays where it is.
 
 from itertools import pairwise
 
-from . import blend, check, model, ortho, rules
+from . import blend, check, collapse, model, ortho, rules
 from . import params as P
 from .layout import Formatter
 
@@ -467,7 +467,12 @@ def _sort_selection(nt, editor, cfg, mode, api):
     selected = {n.name for n in nt.nodes if n.select}
     before_names = {n.name for n in nt.nodes}
     snap = check.Snapshot(nt)
-    before = check.fingerprint(nt)
+    try:
+        start, before = collapse.before_sort(nt, cfg, real)  # NF050, for the selected nodes
+    except RuntimeError as e:
+        raise api.LogicChanged(f"{api.tree_name(nt)}: {e}, reverted") from e
+    if before is not start:
+        editor.redraw()  # the collapsed nodes are smaller
     ui = ortho.ui_scale()
     try:
         old = _bbox(nt, real, ui)
@@ -516,7 +521,7 @@ def _sort_selection(nt, editor, cfg, mode, api):
             ortho.drop_straight(nt, movable)
     except Exception as e:
         snap.restore(nt, editor)
-        again = check.diff(before, check.fingerprint(nt))
+        again = check.diff(start, check.fingerprint(nt))
         raise api.LogicChanged(
             f"{api.tree_name(nt)}: sorting the selection failed ({e}), reverted "
             f"({'restore OK' if not again else 'RESTORE FAILED'})"
@@ -524,7 +529,7 @@ def _sort_selection(nt, editor, cfg, mode, api):
     d = check.diff(before, check.fingerprint(nt))
     if d:
         snap.restore(nt, editor)
-        again = check.diff(before, check.fingerprint(nt))
+        again = check.diff(start, check.fingerprint(nt))
         raise api.LogicChanged(
             f"{api.tree_name(nt)}: sorting the selection changed the logic, reverted "
             f"({'restore OK' if not again else 'RESTORE FAILED'}): {d[:3]}"

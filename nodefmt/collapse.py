@@ -4,11 +4,12 @@
 What Ctrl+H does on a node, for a whole tree, but a socket that says something stays:
 
 - a linked socket;
-- an input with a value: a number or a vector that is not zero (the Ray Direction 0, 0, -1 and
-  the Ray Length 100 of a Raycast, even though a new node has them) or a text that is not empty.
-  One exception: a factor of 1 that a new node also has (the Scale 1, 1, 1 of a Transform
-  Geometry, a checkbox that starts ticked) is hidden, since it changes nothing; a Scale of
-  2, 2, 2 stays. A hidden input still feeds its value to the node;
+- an input with a value: a number or a vector, unless it changes nothing and a new node has it
+  too: a zero, or a scale of 1 (the Scale 1, 1, 1 of a Transform Geometry) and a checkbox that
+  starts ticked. So the Ray Direction 0, 0, -1 and the Ray Length 100 of a Raycast stay, though
+  a new node has them, and so does a zero set by hand where a new node has something else (the
+  Factor 0 of a Mix, a Scale of 0, 0, 0). A text stays unless it is empty. A hidden input still
+  feeds its value to the node;
 - an input of another type (a menu, a colour, an object) that was changed: it differs from the
   value a new node of that type has;
 - a socket named in the keep list (KEEP, plus `collapse-keep` in nodefmt.toml or the add-on
@@ -230,13 +231,16 @@ class Defaults:
         return out
 
 
-# socket types whose value says something whenever it is not zero (numbers) or not empty (text),
-# even when a new node starts with it: the Ray Direction 0, 0, -1 of a Raycast stays on screen
+# socket types whose value says something even when a new node starts with it (the Ray Direction
+# 0, 0, -1 of a Raycast stays on screen), unless it is a value that changes nothing: see _changed
 PLAIN = ("VALUE", "INT", "BOOLEAN", "VECTOR", "ROTATION", "STRING")
-# sockets without a unit, where 1 is a factor that changes nothing (a Scale of 1, 1, 1, a checkbox
-# that starts ticked): at 1 they are hidden if a new node has that value. A count (Segments 1) or
-# a size (Radius 1 m) is not one of these
-FACTORS = ("NodeSocketFloat", "NodeSocketFloatFactor", "NodeSocketVector", "NodeSocketVectorXYZ", "NodeSocketBool")
+
+
+def _unit(s):
+    """True for an input where 1 changes nothing: a scale (a number or vector with Scale in its
+    name: Scale, Offset Scale) or a checkbox. At 1 it is hidden if a new node has that value. Any
+    other 1 says something: a Max of 1, a Density of 1, a Radius of 1 m, the Factor of a Mix."""
+    return s.type == "BOOLEAN" or (s.type in ("VALUE", "VECTOR") and "scale" in s.name.lower())
 
 
 def _one(v):
@@ -253,24 +257,23 @@ def _valued(s):
 
 
 def _changed(s, ref):
-    """True if input s holds a value worth showing. A number or vector: any value but zero, and
-    but a factor of 1 that its node starts with (FACTORS); a text: any but the empty one. Another
-    type (a menu, a colour, an object): a value its node does not start with. On the Group Output
-    every type goes by that: a value set by hand stays, the interface's default goes. ref:
-    Defaults.of(node), a function, called only when the node's defaults are needed."""
+    """True if input s holds a value worth showing. A number or vector: any value but one that
+    changes nothing and that its node starts with: a zero, or a scale of 1 (_unit). A zero set
+    by hand where a new node has something else stays (the Factor 0 of a Mix, a Scale of
+    0, 0, 0). A text: any but the empty one. Another type (a menu, a colour, an object), and
+    every type on the Group Output: a value its node does not start with. ref: Defaults.of(node),
+    a function, called only when the node's defaults are needed."""
     if not _valued(s):
         return False
     v = _plain(s.default_value)
-    if s.type in PLAIN and s.node.bl_idname != GROUP_OUTPUT:
-        if _zero(v):
-            return False
-        if s.bl_idname in FACTORS and _one(v):
-            ref = ref()
-            return ref is None or s.identifier not in ref or not _same(v, ref[s.identifier])
+    plain = s.type in PLAIN and s.node.bl_idname != GROUP_OUTPUT
+    if plain and s.type == "STRING":
+        return not _zero(v)
+    if plain and not _zero(v) and not (_unit(s) and _one(v)):
         return True
     ref = ref()
     if ref is None:
-        return True
+        return not (plain and _zero(v))  # defaults not known: only a zero goes
     if s.identifier not in ref:
         return not _zero(v)
     return not _same(v, ref[s.identifier])

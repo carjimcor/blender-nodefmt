@@ -510,14 +510,14 @@ sockets a tree does not use. Hidden, the nodes are shorter and only what matters
 A socket stays when:
 
 - it is linked;
-- it is an input with a value: a number or a vector that is not zero, or a text that is not
-  empty. It does not matter whether that is the value a new node has: the Ray Direction 0, 0, -1
-  and the Ray Length 100 of a Raycast stay, a Translation of 0, 0, 0 and an empty Format of a
-  Format String go. One exception: a factor of 1 that a new node also has is hidden, since it
-  changes nothing: the Scale 1, 1, 1 of a Transform Geometry, the Scale 1 of a Curve to Mesh, a
-  checkbox that starts ticked. A Scale of 2, 2, 2 stays, and so does a count or a size of 1
-  (Side Segments 1, Radius 1 m), which is not a factor. A hidden input still feeds its value to
-  the node;
+- it is an input with a value: a number or a vector, unless it changes nothing and a new node
+  has it too. That is a zero (a Translation of 0, 0, 0), a scale of 1 (an input with Scale in its
+  name: the Scale 1, 1, 1 of a Transform Geometry, the Offset Scale of an Extrude Mesh) and a
+  checkbox that starts ticked. Everything else stays, whether or not a new node has it: the Ray
+  Direction 0, 0, -1 and the Ray Length 100 of a Raycast, the Factor of a Mix, a Max of 1, a
+  Radius of 1 m. So does a value set by hand that happens to be zero where a new node has
+  something else: the Factor 0 of a Mix, a Scale of 0, 0, 0. A text stays unless it is empty. A
+  hidden input still feeds its value to the node;
 - it is an input of another type (a menu, a colour, an object) that was changed: it differs from
   the value a new node of that type has (for a group node and the Group Output, from the default
   in the group's interface);

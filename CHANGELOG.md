@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.16.2
+
+Two fixes for NF050 collapsed-sockets. With the default rules, node positions are the same as in
+0.16.1.
+
+- NF050: a sort no longer skips a tree with a commutative node (Equal, Add, AND...) whose free
+  input the rule hides, such as the empty B of a text Compare. It stopped with "collapsing
+  sockets changed the logic" and left the tree unsorted.
+- NF050: a Group Output never hides an input with a value (a number, a text, a colour...),
+  whatever it holds, since that value is what the group returns. Only an input that is not
+  linked and has no value of its own, such as a Geometry, is hidden. A Group Input is as before.
+
 ## 0.16.1
 
 A fix for NF050 collapsed-sockets, the rule added in 0.16.0. With the default rules, node

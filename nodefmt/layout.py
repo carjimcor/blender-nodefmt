@@ -227,7 +227,9 @@ def nest(m, conts):
     conts.sort(key=lambda c: (c.kind, c.key))
     for c in conts:
         cands = [a for a in allc if contains(a, c)]
-        c.parent = min(cands, key=lambda a: (len(a.all), a.kind == "root", a.kind == "zone"))
+        # of a frame and a zone with the same nodes the zone is the inner one (see contains), so
+        # what both hold goes inside the zone
+        c.parent = min(cands, key=lambda a: (len(a.all), a.kind == "root", a.kind != "zone"))
         c.parent.children.append(c)
 
     def depth(c):

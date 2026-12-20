@@ -10,6 +10,7 @@ Blender run between steps. --enable-event-simulate lets the test press Esc (and 
 input while it runs). Prints one line per test and exits 1 if any fails.
 """
 
+import itertools
 import os
 import re
 import sys
@@ -186,6 +187,9 @@ def run():
     show(names[1])
     yield 0.3
     yield from collapse_tests()
+
+    # A frame with the same nodes as a zone, around another one
+    yield from frame_zone_tests()
 
     # Capture Tree: at two UI scales, the selection, no undo step, Esc
     yield from capture_tests(ui)
@@ -421,6 +425,56 @@ def collapse_tests():
         ed.close()
     bpy.data.node_groups.remove(nt)
     bpy.data.node_groups.remove(bpy.data.node_groups["collapse inner"])
+
+
+def frame_zone_tests():
+    """A frame with the same nodes as a zone, around a frame with the same nodes as an inner zone:
+    the sort nests them frame, zone, frame, zone and does not fail."""
+    from nodefmt import api, check
+    from nodefmt.draw import Editor
+
+    nt = bpy.data.node_groups.new("frame zone", "GeometryNodeTree")
+    nt.use_fake_user = True
+    nt.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+    cube = nt.nodes.new("GeometryNodeMeshCube")
+    sim_in = nt.nodes.new("GeometryNodeSimulationInput")
+    sim_out = nt.nodes.new("GeometryNodeSimulationOutput")
+    sim_in.pair_with_output(sim_out)
+    subdivide = nt.nodes.new("GeometryNodeSubdivideMesh")
+    rep_in = nt.nodes.new("GeometryNodeRepeatInput")
+    rep_out = nt.nodes.new("GeometryNodeRepeatOutput")
+    rep_in.pair_with_output(rep_out)
+    move = nt.nodes.new("GeometryNodeSetPosition")
+    go = nt.nodes.new("NodeGroupOutput")
+    outer = nt.nodes.new("NodeFrame")
+    inner = nt.nodes.new("NodeFrame")
+    inner.parent = outer
+    for n in (sim_in, sim_out, subdivide):
+        n.parent = outer
+    for n in (rep_in, rep_out, move):
+        n.parent = inner
+    chain = (cube, sim_in, subdivide, rep_in, move, rep_out, sim_out, go)
+    for k, (a, b) in enumerate(itertools.pairwise(chain)):
+        geometry = [next(s for s in sockets if s.type == "GEOMETRY") for sockets in (a.outputs, b.inputs)]
+        nt.links.new(*geometry)
+        b.location = (250 * k, -120 * (k % 3))
+    show(nt.name)
+    yield 0.3
+    ed = Editor(editor()[1])
+    try:
+        fp = check.fingerprint(nt)
+        error = ""
+        try:
+            api.format_tree(nt, "relayout", ed)
+        except api.LogicChanged as e:
+            error = str(e)
+        test("a frame with the nodes of a zone, around another, is sorted", not error, error)
+        test("that sort keeps the logic", not check.diff(fp, check.fingerprint(nt)))
+        found = {v.code for v in api.check_tree(nt, "relayout", ed)}
+        test("no problems after that sort", not found, ", ".join(sorted(found)))
+    finally:
+        ed.close()
+    bpy.data.node_groups.remove(nt)
 
 
 def check_tests(ui):
